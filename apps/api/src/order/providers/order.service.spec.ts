@@ -4,6 +4,8 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { BusinessTimeService } from '../../app-config/business-time.service.js';
+import type { RestaurantSettingsService } from '../../app-config/restaurant-settings.service.js';
 import {
   DiscountType,
   OrderType,
@@ -19,8 +21,17 @@ const createService = (role: UserRole = UserRole.MANAGER) => {
   };
   const pagination: any = { paginateRawQuery: vi.fn() };
   const users: any = { requireUser: vi.fn().mockResolvedValue(actor) };
+  const restaurantSettings: Pick<RestaurantSettingsService, 'getTimeZone'> = {
+    getTimeZone: vi.fn().mockResolvedValue('Asia/Yangon'),
+  };
   return {
-    service: new OrderService(prisma, pagination, users),
+    service: new OrderService(
+      prisma,
+      pagination,
+      users,
+      new BusinessTimeService(),
+      restaurantSettings as RestaurantSettingsService,
+    ),
     prisma,
     actor,
   };

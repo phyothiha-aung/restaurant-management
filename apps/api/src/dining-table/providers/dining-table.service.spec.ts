@@ -14,7 +14,7 @@ const record = {
   orders: [],
 };
 
-const createService = (role = UserRole.MANAGER) => {
+const createService = (role: UserRole = UserRole.MANAGER) => {
   const prisma: any = {
     diningTable: {
       findMany: vi.fn().mockResolvedValue([record]),

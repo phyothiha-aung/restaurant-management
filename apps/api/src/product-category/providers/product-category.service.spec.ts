@@ -13,7 +13,7 @@ const category = {
   updatedAt: new Date('2026-09-22T00:00:00.000Z'),
 };
 
-const createService = (role = UserRole.MANAGER) => {
+const createService = (role: UserRole = UserRole.MANAGER) => {
   const prisma: any = {
     productCategory: {
       findMany: vi.fn().mockResolvedValue([category]),

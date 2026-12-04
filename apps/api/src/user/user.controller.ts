@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   ParseIntPipe,
   Patch,
@@ -49,6 +50,7 @@ export class UserController {
   }
 
   @Get('me')
+  @Header('Cache-Control', 'no-store')
   findMe(@ActiveUser('sub', ParseIntPipe) id: number) {
     return this.users.findMe(id);
   }

@@ -2,7 +2,7 @@ import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import type { ConfigType } from '@nestjs/config';
 import jwtConfig from '../config/jwt.config.js';
-import { JwtService } from '@nestjs/jwt';
+import { JsonWebTokenError, JwtService } from '@nestjs/jwt';
 import {
   RefreshTokenDraft,
   RefreshTokenProvider,
@@ -42,11 +42,18 @@ export class JwtProvider {
   }
 
   public async verifyToken<T extends Partial<ActiveUserDto>>(token: string) {
-    return await this.jwtService.verifyAsync<T>(token, {
-      secret: this.jwtConfiguration.secret,
-      audience: this.jwtConfiguration.audience,
-      issuer: this.jwtConfiguration.issuer,
-    });
+    try {
+      return await this.jwtService.verifyAsync<T>(token, {
+        secret: this.jwtConfiguration.secret,
+        audience: this.jwtConfiguration.audience,
+        issuer: this.jwtConfiguration.issuer,
+      });
+    } catch (error) {
+      if (error instanceof JsonWebTokenError) {
+        throw new UnauthorizedException('Invalid token or expired');
+      }
+      throw error;
+    }
   }
 
   public async generateTokens(user: User): Promise<{
@@ -109,34 +116,27 @@ export class JwtProvider {
   }
 
   public async refreshTokens(refreshToken: string) {
-    try {
-      const { sub, tokenType, jti } =
-        await this.verifyToken<
-          Pick<ActiveUserDto, 'sub' | 'tokenType' | 'jti'>
-        >(refreshToken);
-
-      if (!sub) throw new UnauthorizedException('Invalid refresh token');
-      if (!jti) throw new UnauthorizedException('Refresh token not found');
-
-      if (tokenType !== TokenType.REFRESH_TOKEN)
-        throw new UnauthorizedException('Invalid token type');
-
-      const tokens = await this.refreshTokenProvider.rotate(
+    const { sub, tokenType, jti } =
+      await this.verifyToken<Pick<ActiveUserDto, 'sub' | 'tokenType' | 'jti'>>(
         refreshToken,
-        sub,
-        jti,
-        (user) => this.buildTokens(user),
       );
 
-      if (!tokens) throw new UnauthorizedException('Refresh token not found');
+    if (!sub) throw new UnauthorizedException('Invalid refresh token');
+    if (!jti) throw new UnauthorizedException('Refresh token not found');
 
-      return tokens;
-    } catch (error) {
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
-      throw new UnauthorizedException('Invalid refresh token');
-    }
+    if (tokenType !== TokenType.REFRESH_TOKEN)
+      throw new UnauthorizedException('Invalid token type');
+
+    const tokens = await this.refreshTokenProvider.rotate(
+      refreshToken,
+      sub,
+      jti,
+      (user) => this.buildTokens(user),
+    );
+
+    if (!tokens) throw new UnauthorizedException('Refresh token not found');
+
+    return tokens;
   }
 
   public async revokeRefreshToken(refreshToken: string) {
@@ -151,8 +151,9 @@ export class JwtProvider {
       }
 
       await this.refreshTokenProvider.deleteByJti(jti);
-    } catch {
-      return;
+    } catch (error) {
+      if (error instanceof UnauthorizedException) return;
+      throw error;
     }
   }
 }

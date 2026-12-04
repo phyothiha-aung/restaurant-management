@@ -31,35 +31,23 @@ export class AccessTokenGuard implements CanActivate {
     if (!token) {
       throw new UnauthorizedException('Invalid token or expired');
     }
-    //Validate the access token using the jwt service
-    try {
-      const payload = await this.jwtProvider.verifyToken<ActiveUserDto>(token);
+    const payload = await this.jwtProvider.verifyToken<ActiveUserDto>(token);
 
-      if (payload.tokenType !== TokenType.ACCESS_TOKEN) {
-        throw new UnauthorizedException('Invalid token or expired');
-      }
-
-      const user = await this.userService.findOneById(payload.sub);
-
-      if (!user) {
-        throw new UnauthorizedException('Invalid token or expired');
-      }
-
-      if (user.status !== UserStatus.ACTIVE) {
-        throw new UnauthorizedException('Invalid token or expired');
-      }
-
-      request[REQUEST_USER_KEY] = {
-        ...payload,
-        role: user.role,
-        email: user.email,
-      };
-    } catch (error) {
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
+    if (payload.tokenType !== TokenType.ACCESS_TOKEN) {
       throw new UnauthorizedException('Invalid token or expired');
     }
+
+    const user = await this.userService.findOneById(payload.sub);
+
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException('Invalid token or expired');
+    }
+
+    request[REQUEST_USER_KEY] = {
+      ...payload,
+      role: user.role,
+      email: user.email,
+    };
 
     return true;
   }
